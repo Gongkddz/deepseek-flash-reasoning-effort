@@ -1,0 +1,324 @@
+{
+ "agg": {
+  "none": {
+   "n": 36,
+   "pass": 0.8611111111111112,
+   "in": 4801.111111111111,
+   "out": 784.6666666666666,
+   "reason": 0,
+   "lat": 5.7524999999999995,
+   "cost": 0.00025295555555555557
+  },
+  "low": {
+   "n": 36,
+   "pass": 1.0,
+   "in": 4827.111111111111,
+   "out": 834.1388888888889,
+   "reason": 822.9722222222222,
+   "lat": 6.275277777777777,
+   "cost": 0.00026337
+  },
+  "medium": {
+   "n": 36,
+   "pass": 1.0,
+   "in": 4827.111111111111,
+   "out": 829.8333333333334,
+   "reason": 818.5,
+   "lat": 6.4275,
+   "cost": 0.00026250888888888893
+  },
+  "high": {
+   "n": 36,
+   "pass": 1.0,
+   "in": 4827.111111111111,
+   "out": 1142.4444444444443,
+   "reason": 1131.388888888889,
+   "lat": 8.092777777777778,
+   "cost": 0.00032503111111111113
+  },
+  "max": {
+   "n": 36,
+   "pass": 1.0,
+   "in": 4827.111111111111,
+   "out": 2028.9166666666667,
+   "reason": 2017.5555555555557,
+   "lat": 13.936111111111112,
+   "cost": 0.0005023255555555556
+  }
+ },
+ "front": [
+  [
+   0.00025295555555555557,
+   0.8611111111111112,
+   "none"
+  ],
+  [
+   0.00026250888888888893,
+   1.0,
+   "medium"
+  ]
+ ],
+ "tasks": [
+  "arith_multi_step",
+  "combinatorics",
+  "code_debug",
+  "longctx_join",
+  "tool_plan",
+  "constraint_puzzle",
+  "json_extract",
+  "program_trace",
+  "dp_count"
+ ],
+ "efforts": [
+  "none",
+  "low",
+  "medium",
+  "high",
+  "max"
+ ],
+ "per_task": {
+  "arith_multi_step": {
+   "none": {
+    "pass": 0.75,
+    "out": 98.5,
+    "reason": 0
+   },
+   "low": {
+    "pass": 1.0,
+    "out": 67,
+    "reason": 65
+   },
+   "medium": {
+    "pass": 1.0,
+    "out": 80.25,
+    "reason": 78.25
+   },
+   "high": {
+    "pass": 1.0,
+    "out": 84.25,
+    "reason": 82.25
+   },
+   "max": {
+    "pass": 1.0,
+    "out": 113.5,
+    "reason": 111.5
+   }
+  },
+  "combinatorics": {
+   "none": {
+    "pass": 1.0,
+    "out": 1683.5,
+    "reason": 0
+   },
+   "low": {
+    "pass": 1.0,
+    "out": 636.75,
+    "reason": 634.75
+   },
+   "medium": {
+    "pass": 1.0,
+    "out": 805.5,
+    "reason": 803.5
+   },
+   "high": {
+    "pass": 1.0,
+    "out": 1846,
+    "reason": 1844
+   },
+   "max": {
+    "pass": 1.0,
+    "out": 2915,
+    "reason": 2913
+   }
+  },
+  "code_debug": {
+   "none": {
+    "pass": 0.0,
+    "out": 17,
+    "reason": 0
+   },
+   "low": {
+    "pass": 1.0,
+    "out": 561.5,
+    "reason": 544.5
+   },
+   "medium": {
+    "pass": 1.0,
+    "out": 1262.75,
+    "reason": 1245.75
+   },
+   "high": {
+    "pass": 1.0,
+    "out": 601.25,
+    "reason": 584.25
+   },
+   "max": {
+    "pass": 1.0,
+    "out": 1503.75,
+    "reason": 1486.75
+   }
+  },
+  "longctx_join": {
+   "none": {
+    "pass": 1.0,
+    "out": 3,
+    "reason": 0
+   },
+   "low": {
+    "pass": 1.0,
+    "out": 76,
+    "reason": 73
+   },
+   "medium": {
+    "pass": 1.0,
+    "out": 95.25,
+    "reason": 92.25
+   },
+   "high": {
+    "pass": 1.0,
+    "out": 111,
+    "reason": 108
+   },
+   "max": {
+    "pass": 1.0,
+    "out": 130.75,
+    "reason": 127.75
+   }
+  },
+  "tool_plan": {
+   "none": {
+    "pass": 1.0,
+    "out": 41,
+    "reason": 0
+   },
+   "low": {
+    "pass": 1.0,
+    "out": 1294,
+    "reason": 1269
+   },
+   "medium": {
+    "pass": 1.0,
+    "out": 896.5,
+    "reason": 869.5
+   },
+   "high": {
+    "pass": 1.0,
+    "out": 1607.25,
+    "reason": 1583.25
+   },
+   "max": {
+    "pass": 1.0,
+    "out": 5376.25,
+    "reason": 5349.25
+   }
+  },
+  "constraint_puzzle": {
+   "none": {
+    "pass": 1.0,
+    "out": 697.5,
+    "reason": 0
+   },
+   "low": {
+    "pass": 1.0,
+    "out": 397.25,
+    "reason": 388.25
+   },
+   "medium": {
+    "pass": 1.0,
+    "out": 400,
+    "reason": 391
+   },
+   "high": {
+    "pass": 1.0,
+    "out": 534,
+    "reason": 525
+   },
+   "max": {
+    "pass": 1.0,
+    "out": 522.25,
+    "reason": 513.25
+   }
+  },
+  "json_extract": {
+   "none": {
+    "pass": 1.0,
+    "out": 44.5,
+    "reason": 0
+   },
+   "low": {
+    "pass": 1.0,
+    "out": 662.25,
+    "reason": 624.75
+   },
+   "medium": {
+    "pass": 1.0,
+    "out": 681.75,
+    "reason": 644.75
+   },
+   "high": {
+    "pass": 1.0,
+    "out": 1292,
+    "reason": 1254.5
+   },
+   "max": {
+    "pass": 1.0,
+    "out": 1469.5,
+    "reason": 1432.25
+   }
+  },
+  "program_trace": {
+   "none": {
+    "pass": 1.0,
+    "out": 1104,
+    "reason": 0
+   },
+   "low": {
+    "pass": 1.0,
+    "out": 468.25,
+    "reason": 466.25
+   },
+   "medium": {
+    "pass": 1.0,
+    "out": 405,
+    "reason": 403
+   },
+   "high": {
+    "pass": 1.0,
+    "out": 697.75,
+    "reason": 695.75
+   },
+   "max": {
+    "pass": 1.0,
+    "out": 722.5,
+    "reason": 720.5
+   }
+  },
+  "dp_count": {
+   "none": {
+    "pass": 1.0,
+    "out": 3373,
+    "reason": 0
+   },
+   "low": {
+    "pass": 1.0,
+    "out": 3344.25,
+    "reason": 3341.25
+   },
+   "medium": {
+    "pass": 1.0,
+    "out": 2841.5,
+    "reason": 2838.5
+   },
+   "high": {
+    "pass": 1.0,
+    "out": 3508.5,
+    "reason": 3505.5
+   },
+   "max": {
+    "pass": 1.0,
+    "out": 5506.75,
+    "reason": 5503.75
+   }
+  }
+ }
+}

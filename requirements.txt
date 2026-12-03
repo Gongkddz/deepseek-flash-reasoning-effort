@@ -1,0 +1,4 @@
+# The benchmark harness uses the Python standard library only.
+# These packages are needed for the plotting and aggregation scripts.
+matplotlib>=3.7
+numpy>=1.24

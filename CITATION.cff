@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this benchmark, its data or its findings, please cite the repository or the accompanying paper."
+title: "Reasoning-effort scaling in a production language-model endpoint: cost, latency and accuracy of DeepSeek V4.1 Flash across five control levels"
+abstract: "A controlled cost-capability-latency measurement of five reasoning-effort levels on a production endpoint, from 267 paid API calls over 14 task instances."
+authors:
+  - family-names: "Gongkddz"
+    given-names: "Gongkddz"
+type: software
+version: "1.0.0"
+date-released: "2026-12-04"
+license: MIT
+repository-code: "https://github.com/Gongkddz/deepseek-flash-reasoning-effort"
+keywords:
+  - reasoning effort
+  - test-time compute
+  - cost-aware evaluation
+  - agentic workload
+  - mixture of experts
+  - endpoint benchmarking

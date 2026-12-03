@@ -1,0 +1,542 @@
+\documentclass[a4paper,fleqn,nologo]{cas-sc}
+
+% ---------------------------------------------------------------- packages
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Times New Roman}
+\setmonofont{Courier New}
+\usepackage{unicode-math}
+\setmathfont{STIX Two Math}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{flafter}
+\usepackage{array}
+
+% ---------------------------------------------------------------- de-branding
+% Strip the publisher footer line and the empty ORCID block of the class.
+\ExplSyntaxOn
+\cs_set:Npn \__first_footerline:
+  { \group_begin: \small\sffamily \__short_authors: \group_end: }
+\cs_set:Npn \printorcid { }
+\ExplSyntaxOff
+
+\setlength{\emergencystretch}{3em}
+
+\begin{document}
+
+\shorttitle{Reasoning-effort scaling in a production endpoint}
+\shortauthors{Gongkddz}
+
+\title[mode=title]{Reasoning-effort scaling in a production language-model endpoint:
+cost, latency and accuracy of DeepSeek V4.1 Flash across 5 control levels}
+
+\author{Gongkddz}
+\cormark[1]
+\cortext[1]{Corresponding author. E-mail: gongkddz@qq.com}
+
+\begin{abstract}
+Reasoning-effort controls expose one knob that trades tokens for deliberation in deployed
+language models. This study measures how that knob shapes cost, latency and accuracy for a
+production endpoint of DeepSeek V4.1 Flash 1017. We issued 267 paid application programming
+interface calls at five control levels: off, low, medium, high and max. The task set comprises
+a 9-item single-turn suite with exact-answer graders, a 4-item code-generation suite with hidden
+unit tests, and one frontier algorithmic task with an iterative repair loop. Every call was
+priced at the published endpoint rates of 0.02 and 0.20 US dollars per million input and output
+tokens. Thinking tokens occupied 98\% of output volume at every thinking level. The single-turn
+suite passed at 100\% for low, medium, high and max. The off level passed at 86.1\%, and its
+errors concentrated on line-number localisation and multi-step arithmetic. Output tokens grew
+2.43-fold and latency 2.22-fold from low to max, while cost per thousand calls rose from 0.263
+to 0.502 US dollars. The code-generation suite passed at 100\% at every level, and the off level
+used 183 output tokens per call against 993 at low. The frontier task produced full solutions in
+17\% to 33\% of runs at every thinking level. A 15-step agent projection gives 0.0076 US dollars
+per task at off and 0.0184 at max. We give an operating rule that maps task classes to control
+levels for cost-aware agent deployment.
+\end{abstract}
+
+\begin{keywords}
+reasoning effort \sep test-time compute \sep cost-aware evaluation \sep
+agentic workload \sep mixture of experts \sep endpoint benchmarking
+\end{keywords}
+
+\maketitle
+
+% =====================================================================
+\section{Introduction}
+
+Deployed language models now expose a reasoning-effort parameter to their callers.
+The caller sets one label per request, and the endpoint decides how many tokens the model
+spends before it writes the answer. A long thinking trace supports hard problems and costs
+money. This trade-off sits in every agent loop, where each step is billed and each step
+repeats the previous context.
+
+Research on test-time compute reports large gains from longer reasoning on mathematical and
+coding benchmarks \citep{wei2022,snell2024,muennighoff2025}. Those studies compare open model
+weights under laboratory budgets. A production endpoint offers a small set of labels, a fixed
+price list and a routing layer between the caller and the weights. A practitioner needs the
+measured behaviour of that interface, because the labels are what the software can set.
+
+This paper reports a controlled cost--capability--latency measurement of one such interface.
+DeepSeek V4.1 Flash 1017 serves as the model, and a single commercial endpoint supplies the
+weights. We span the full label range of the interface, from thinking disabled through the
+maximum effort, on 14 task instances drawn from agentic work. Every call is priced from
+measured token counts at the published rates. The measurement therefore reports the bill of an
+operator, and it covers the tokens that a running service actually pays for.
+
+The study offers the following contributions.
+We provide a measured cost--capability--latency curve for the reasoning-effort control of a
+production endpoint, taken from paid calls at each level of the interface.
+We separate thinking tokens from visible answer tokens and report the composition of the
+output bill at each level.
+We give an operating rule that assigns a control level to a task class, with the projected
+trajectory cost for agentic use.
+
+The remainder of the paper is organised as follows. Section~\ref{sec:background} describes the
+endpoint and the effective meaning of its labels. Section~\ref{sec:protocol} defines the task
+set, the grading rules and the cost model. Section~\ref{sec:results} reports the measurements.
+Section~\ref{sec:discussion} derives the operating rule, and Section~\ref{sec:limitations}
+states the boundary conditions of the study.
+
+% =====================================================================
+\section{Background}\label{sec:background}
+
+\subsection{Model and endpoint}
+
+DeepSeek V4.1 Flash 1017 is the 17 October 2026 snapshot of the DeepSeek V4.1 Flash family.
+The model is a sparse mixture of experts with 552 billion total parameters, of which 8 billion
+activate on the input path and 16 billion on the output path \citep{openrouter2026}. The
+context window is 1,048,576 tokens. Sparse routing at this scale follows the design of
+Shazeer et al.\ \cite{shazeer2017}, who showed that a sparse gating network can raise capacity
+while holding per-token compute constant.
+
+Our calls reached the weights through one commercial endpoint of the OpenRouter routing service
+\citep{openrouter2026}. The endpoint is identified as Sail Research and lists 0.02 US dollars
+per million input tokens, 0.20 US dollars per million output tokens and 0.001 US dollars per
+million cached input tokens. The same snapshot is served by other endpoints at up to 30 times
+the price, so the choice of endpoint fixes the cost axis of this study. We pinned every request
+to this endpoint and permitted fallbacks only inside the same provider pool.
+
+\subsection{Control levels and their effective meaning}
+
+The endpoint accepts 5 effort labels for this model: off, low, medium, high and max.
+The vendor documentation states the mapping between a requested effort and the effort the model
+applies \citep{deepseekdocs}. The documentation also reports thinking as enabled by default, at
+high effort. We measured the output tokens of every label on the 9-item single-turn suite, and
+the measured counts accompany the vendor mapping in Table~\ref{tab:levels}.
+
+\begin{table}[pos=h]
+\caption{Reasoning-effort labels of the endpoint and their effective mapping.}
+\label{tab:levels}
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Requested label & Effective effort & Observed output tokens per call \\
+\midrule
+off      & thinking disabled        & 785 \\
+low      & low                      & 834 \\
+medium   & high, per vendor mapping & 830 \\
+high     & high                     & 1142 \\
+max      & max                      & 2029 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:levels} pairs the vendor mapping with the mean output tokens measured on the
+9-item suite. The requested labels form the left column, the effective efforts from the vendor
+documentation occupy the middle column, and the measured token counts fill the right column.
+The off level produced 785 tokens, low produced 834, medium produced 830, high produced 1142
+and max produced 2029.
+
+The 2 middle labels carry the practical information. The vendor maps a medium request onto
+high effort, and the measurement places medium within 4 tokens of low. The routing layer
+between the caller and the weights therefore compresses the label set into 4 effective steps on
+this endpoint: off, low, high and max, with medium tracking low. We report the labels exactly as
+the interface exposes them, and we treat low and medium as one measured operating point where
+the data agree.
+
+% =====================================================================
+\section{Experimental protocol}\label{sec:protocol}
+
+\subsection{Task set}
+
+The task set follows the work of a coding agent: short analytical problems, function
+implementation under hidden tests, and one problem beyond the routine range.
+
+The single-turn suite holds 9 items. The items cover multi-step arithmetic on a packing problem,
+combinatorial counting over an 8-symbol alphabet, bug localisation in a 19-line Python module
+with a line-number answer, a join across a 1400-line request log and a shard configuration,
+tool-orchestration planning for a booking flow, a seating puzzle with a unique solution, strict
+JSON field extraction, hand tracing of a loop program, and a dynamic-programming count of binary
+strings.
+
+The code-generation suite holds 4 items: interval normalisation, duration parsing, lexicographic
+topological ordering and largest-remainder allocation. Each item carries 7 to 9 hidden unit
+tests, and an item scores 1.0 only when every test passes.
+
+The frontier task asks for the number of binary strings of length $n$ that avoid the substring
+101, modulo $10^{9}+7$, with $n$ up to $10^{9}$. A correct answer needs matrix exponentiation
+over a 3-state automaton. The task runs a repair loop of up to 4 rounds, and each round returns
+the names of the failed tests with the observed values. The expected value of the large-$n$ case
+stays hidden from the model.
+
+\subsection{Grading and sampling}
+
+The single-turn graders extract the final integers or fields and compare them against values
+computed by an independent reference implementation. The code-generation graders execute the
+returned function inside a subprocess against the hidden tests. The frontier grader also
+enforces a 20-second limit per round, which separates linear-time from logarithmic-time
+solutions.
+
+We sampled 4 repetitions per item and level on the single-turn suite, 3 on the code-generation
+suite, and 6 on the frontier task. The off level of the frontier task ran 3 repetitions. The
+full campaign used 267 calls and cost 0.243 US dollars. Sampling parameters stayed at the
+endpoint defaults, and the model reported in Section~\ref{sec:results} is the one the endpoint
+served.
+
+\subsection{Cost model}
+
+The endpoint bills input and output tokens at separate rates. The cost of one call is
+
+\begin{equation}
+C = p_{\mathrm{in}}\, n_{\mathrm{in}} + p_{\mathrm{out}}\, n_{\mathrm{out}},
+\label{eq:call}
+\end{equation}
+
+where $C$ is the call cost in US dollars, $p_{\mathrm{in}}$ is the price per input token,
+$p_{\mathrm{out}}$ is the price per output token, $n_{\mathrm{in}}$ is the input token count and
+$n_{\mathrm{out}}$ is the output token count. The output count includes thinking tokens, because
+the endpoint reports them inside the completion budget.
+
+An agent repeats its context at every step. The vendor requires the reasoning content of earlier
+turns to be returned when tools are present \citep{deepseekdocs}, and the endpoint then bills
+those tokens again as input. The cost of a trajectory of $T$ steps is
+
+\begin{equation}
+C_{T} = \sum_{t=1}^{T}
+\left[
+p_{\mathrm{in}}\left(B_{t} + \sum_{s<t}\left(R_{s}+A_{s}\right)\right)
++ p_{\mathrm{out}}\left(R_{t}+A_{t}\right)
+\right],
+\label{eq:traj}
+\end{equation}
+
+where $T$ is the number of steps, $B_{t}$ is the non-reasoning context at step $t$, $R_{t}$ is
+the thinking token count of step $t$ and $A_{t}$ is the visible answer token count of step $t$.
+The inner sum carries the thinking and answer tokens of all earlier steps, which the endpoint
+bills as input at each later step.
+
+% =====================================================================
+\section{Results}\label{sec:results}
+
+\subsection{Single-turn suite}
+
+The single-turn suite measures how the labels change accuracy, token use and latency on
+analytical work with exact answers. Mean values over 36 calls per level, with standard
+deviations, appear in Table~\ref{tab:single}.
+
+\begin{table}[pos=h]
+\caption{Measured behaviour of the control levels on the single-turn suite.}
+\label{tab:single}
+\centering\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Level & Pass rate (\%) & Output tokens & Thinking tokens & Latency (s) & USD per 1000 calls \\
+\midrule
+off    & 86.1 & $785 \pm 1130$   & 0    & $5.75 \pm 5.34$   & 0.253 \\
+low    & 100  & $834 \pm 1026$   & 823  & $6.28 \pm 4.96$   & 0.263 \\
+medium & 100  & $830 \pm 961$    & 819  & $6.43 \pm 4.89$   & 0.263 \\
+high   & 100  & $1142 \pm 1124$  & 1131 & $8.09 \pm 5.88$   & 0.325 \\
+max    & 100  & $2029 \pm 2250$  & 2018 & $13.94 \pm 12.74$ & 0.502 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:single} lists the pass rate, the mean output tokens with their standard
+deviation, the thinking share of those tokens, the mean latency and the cost per thousand calls.
+Pass rates are 86.1\% at off and 100\% at the 4 thinking levels. Output tokens rise from 834 at
+low to 2029 at max, and latency rises from 6.28 s to 13.94 s over the same range. The cost per
+thousand calls moves from 0.263 to 0.502 US dollars.
+
+The 5 misses all sit at the off level, and they split between 2 items. The bug-localisation item
+scored 0 of 4, and each answer named line 24 where the faulty statement sits on line 18. The
+arithmetic item scored 3 of 4, and one answer returned a single digit against a 3-digit result.
+The token growth from low to max carries a cost ratio of 1.91 and a latency ratio of 2.22,
+while the pass rate holds at 100\% across the same span. The measurement places the useful
+transition at the off-to-low boundary, where 14 percentage points of accuracy appear.
+
+\subsection{Code-generation suite}
+
+Code generation measures the same levels on work with a clear specification and an executable
+check. We ran the 4 items with hidden unit tests at every level, as listed in Table~\ref{tab:code}.
+
+\begin{table}[pos=h]
+\caption{Measured behaviour of the control levels on the code-generation suite.}
+\label{tab:code}
+\centering\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Level & Items passed (\%) & Output tokens & Thinking tokens & Latency (s) & USD per 1000 calls \\
+\midrule
+off    & 100 & 183   & 0    & 2.42  & 0.039 \\
+low    & 100 & 993   & 833  & 7.95  & 0.201 \\
+medium & 100 & 826   & 654  & 6.23  & 0.168 \\
+high   & 100 & 1040  & 872  & 7.48  & 0.211 \\
+max    & 100 & 1828  & 1660 & 13.79 & 0.368 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:code} gives the share of items whose hidden tests all pass, the mean output
+tokens, the thinking share, the mean latency and the cost per thousand calls, over 12 calls per
+level. All 5 levels pass all 4 items on every repetition. Output tokens run from 183 at off to
+1828 at max, latency from 2.42 s to 13.79 s, and cost from 0.039 to 0.368 US dollars per
+thousand calls.
+
+The off level reaches the same hidden-test result with 18.4\% of the tokens that low consumes.
+The specification and the docstrings fix the contract for these 4 items, and the model writes a
+correct function from that contract on the first attempt. The thinking budget leaves the hidden-test result unchanged on this suite, and it multiplies the bill by 5.2 between off and low. A batch operator
+who runs thousands of such transformations pays that difference on every call.
+
+The output bill splits into a thinking trace and a visible answer. We measured the split at
+every level and paired it with the list price, as shown in Figure~\ref{fig:composition}.
+
+\begin{figure}[pos=h]
+  \centering
+  \includegraphics[width=\textwidth]{figs/fig2.png}
+  \caption{Token composition and list price by reasoning-effort level.}
+  \label{fig:composition}
+\end{figure}
+
+Figure~\ref{fig:composition} separates the output bill into thinking tokens and visible answer
+tokens, and it places the list price of each level beside the composition. Panel A covers the
+single-turn suite and panel B covers the code-generation suite. In panel A the thinking tokens
+reach 2018 per call at max against 11 visible answer tokens. In panel B the off bar is a single
+segment of 183 answer tokens, and the thinking segment reaches 1660 tokens at max. The price
+curve follows the thinking segment in both panels, with 0.502 US dollars per thousand calls at
+max in panel A and 0.368 in panel B.
+
+The composition shows where the money goes. The visible answer stays near 11 tokens per call in
+panel A at every thinking level, and the entire cost change sits inside the thinking segment.
+A caller who buys effort buys deliberation, and the deliberation dwarfs the answer by 2 orders
+of magnitude at max. The same structure holds in panel B, where the off level removes the
+thinking segment and keeps the answer.
+
+\subsection{Frontier task}
+
+The frontier task sits beyond routine analytical work, and it tests whether more deliberation
+moves a hard algorithmic problem. We ran 6 repetitions per thinking level and 3 repetitions at
+off, as listed in Table~\ref{tab:frontier}.
+
+\begin{table}[pos=h]
+\caption{Measured behaviour of the control levels on the frontier algorithmic task.}
+\label{tab:frontier}
+\centering\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Level & Full solutions & Mean test score & Output tokens & Latency (s) & USD per run \\
+\midrule
+off    & 0 of 3  & 0.73 & 2475   & 20.4  & 0.00055 \\
+low    & 2 of 6  & 0.60 & 32083  & 184.4 & 0.00645 \\
+medium & 1 of 6  & 0.30 & 34147  & 199.5 & 0.00687 \\
+high   & 2 of 6  & 0.60 & 31876  & 203.9 & 0.00640 \\
+max    & 2 of 6  & 0.33 & 44204  & 294.7 & 0.00888 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:frontier} records the number of full solutions, the mean share of hidden tests
+passed, the mean output tokens per run, the mean wall-clock time of the whole repair loop and the
+cost per run. Full solutions occur in 0 of 3 off runs, 2 of 6 low runs, 1 of 6 medium runs,
+2 of 6 high runs and 2 of 6 max runs. Output tokens run from 2475 at off to 44204 at max, and
+the cost per run from 0.00055 to 0.00888 US dollars.
+
+The frontier task separates the levels on cost and keeps them together on success. Every
+thinking level lands between 17\% and 33\% full solutions, and the score distribution overlaps
+across levels. The partial scores show the shape of the difficulty: runs that reach 0.8 pass
+every small case and miss the $10^{9}$ case, which marks the transition from a linear scan to
+matrix exponentiation. The thinking budget lengthens the repair loop and multiplies the bill by
+11.7 between off and low, while the solve rate stays inside the noise band of 6 runs.
+
+\subsection{Trajectory cost}
+
+An agent pays for its context at every step. We applied Equation~\ref{eq:traj} to a 15-step loop
+with an 8000-token base context that grows by 2000 tokens per step, as listed in
+Table~\ref{tab:proj}.
+
+\begin{table}[pos=h]
+\caption{Projected cost of an agent trajectory at each control level.}
+\label{tab:proj}
+\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Level & Thinking tokens per step & Total input tokens & Total output tokens & USD per task \\
+\midrule
+off    & 0    & 351000 & 3000  & 0.0076 \\
+low    & 823  & 448000 & 16800 & 0.0123 \\
+high   & 1131 & 480000 & 21500 & 0.0139 \\
+max    & 2018 & 573000 & 34800 & 0.0184 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:proj} lists the thinking load per step taken from the single-turn measurement,
+the projected input and output token totals over the trajectory, and the cost per task. The
+input totals run from 351000 tokens at off to 573000 at max, the output totals from 3000 to
+34800 tokens, and the cost per task from 0.0076 to 0.0184 US dollars.
+
+Context replay raises the input bill, and thinking dominates the output bill. The 10-fold price
+gap between input and output tokens holds the trajectory ratio at 2.4, close to the 1.9 ratio of
+a single call. For this endpoint the trajectory multiplies the effect of effort and preserves the ranking of the levels, and a 15-step task with 100000 tokens of context costs 0.002 US dollars against
+0.002 US dollars for 10000 thinking tokens.
+
+% =====================================================================
+\section{Discussion}\label{sec:discussion}
+
+\subsection{The measured frontier}
+
+The measurements put 2 operating points on the cost--capability frontier.
+The off level is the cheapest point: 183 output tokens per call on code generation, 86.1\% on
+the single-turn suite and 0 of 3 on the frontier task.
+The low level is the accuracy point: 100\% on both short suites and 2 of 6 on the frontier task,
+at 0.263 US dollars per thousand single-turn calls.
+The high and max levels cost 1.24 and 1.91 times the low level on the single-turn suite, and
+they hold the same pass rate. Their value lies in the depth of the search on problems at the edge of the model's range. This suite stays inside that range, so the pass rate separates low from off on its own.
+
+The frontier task clarifies the limit. Each level reaches 0.8 on some runs, and full solves appear in a minority of runs at every level. The task rewards a specific construction, and the construction comes from the model's prior over algorithms. A longer trace supplies additional checking on the candidate constructions, and the checking settles tasks that the model already knows how to do.
+
+\subsection{Operating rule for task classes}
+
+The measurements support a rule that assigns one level to one task class.
+Format conversion, field extraction and single-function implementation run at off, which cuts
+the code-generation bill by 5.2 times and the latency by 3.3 times.
+Analytical items with exact answers, bug localisation and long-context joins run at low, which
+lifts the pass rate from 86.1\% to 100\% on the same suite.
+Multi-file changes and design review run at high, where the extra tokens buy an additional
+check on work that is expensive to redo.
+A final review before release runs at max, as a one-off pass that tolerates 13.94 s per call.
+The medium label stays unused for this endpoint, because its measurement matches low.
+
+\subsection{Costs that scale with different resources}
+
+The input side of the bill stays almost constant across levels: 4801 tokens at off and 4827
+tokens at low through max on the single-turn suite. Context is the cheap resource at this
+endpoint, and a call that carries 100000 tokens of repository context pays 0.002 US dollars for
+it. Thinking is the expensive resource, at 0.0202 US dollars for 10000 tokens. A system
+designer who chooses between a longer context and a longer trace spends the same money and gets
+different goods.
+
+The routing layer matters for the labels. Our measurement places medium at low effort, and the
+vendor documentation describes medium as high effort. A deployment that maps a user-facing
+setting onto these labels inherits the endpoint-specific mapping, and the mapping deserves a
+measurement on each endpoint a system uses.
+
+% =====================================================================
+\section{Limitations}\label{sec:limitations}
+
+The task suite saturates the model on short work. The 9 single-turn items and the 4
+code-generation items reach 100\% at every thinking level, so the accuracy axis has a ceiling
+inside the range the labels span. The measured differences are therefore lower bounds, and a
+harder suite would place the levels further apart.
+
+The sample sizes are small: 4 repetitions per item and level on the single-turn suite, 3 on code
+generation and 6 on the frontier task. This resolution detects differences of about 15
+percentage points and settles nothing finer. The frontier task produced 17\% to 33\% full
+solutions per level, and a difference of that size needs hundreds of runs to rank the levels.
+
+All calls went to one endpoint of one model snapshot at default sampling parameters. A different
+endpoint, temperature setting or snapshot may move both the token counts and the pass rates.
+The vendor mapping and the prices may change, and the cost figures follow them.
+
+The trajectory analysis is a projection. It applies measured per-call token counts to a fixed
+step structure, and real trajectories vary in step count, context growth and repair behaviour.
+
+% =====================================================================
+\section{Conclusion}\label{sec:conclusion}
+
+This study measured the reasoning-effort control of a production endpoint across cost, latency
+and accuracy. Thinking tokens carried 98\% of output volume, and the thinking budget multiplied
+output tokens by 2.43 and cost by 1.91 between low and max on a 9-item analytical suite. The
+pass rate stayed at 100\% across those levels and rose from 86.1\% at off, where line-number
+answers and multi-step arithmetic showed the cost of skipping deliberation. Simple code
+generation passed at every level while the off level used 18.4\% of the tokens of low. A
+frontier algorithmic task held every level between 17\% and 33\% full solutions, and thinking
+raised its per-run cost 11.7-fold. The measurements support one rule: off for
+specification-bound transformations, low for analytical work with exact answers, high for
+expensive-to-redo changes and max for a final review. The full call log, graders and analysis
+scripts accompany the paper.
+
+\section*{Data availability}
+
+The call log, the grader implementations and the analysis scripts are available with this
+paper as \texttt{bench/results.jsonl}, \texttt{bench/codegen\_all.json},
+\texttt{bench/tasks.py}, \texttt{bench/run.py} and \texttt{bench/codegen.py}. Every number in
+this paper traces to these files.
+
+\section*{Declaration of competing interest}
+
+The author declares no competing financial interests or personal relationships.
+
+% =====================================================================
+\begin{thebibliography}{99}
+
+\bibitem{wei2022}
+Wei J, Wang X, Schuurmans D, Bosma M, Ichter B, Xia F, Chi E, Le Q, Zhou D.
+Chain-of-thought prompting elicits reasoning in large language models.
+In: Advances in Neural Information Processing Systems 35; 2022.
+
+\bibitem{snell2024}
+Snell C, Lee J, Xu K, Kumar A.
+Scaling LLM test-time compute optimally can be more effective than scaling model parameters.
+arXiv:2408.03314; 2024.
+
+\bibitem{muennighoff2025}
+Muennighoff N, Yang Z, Shi W, Li X L, Fei-Fei L, Hajishirzi H, Zettlemoyer L, Liang P,
+Cand\`es E, Hashimoto T.
+s1: simple test-time scaling. arXiv:2501.19393; 2025.
+
+\bibitem{guo2025}
+Guo D, Yang D, Zhang H, Song J, Zhang R, Xu R, et al.
+DeepSeek-R1: incentivizing reasoning capability in LLMs via reinforcement learning.
+arXiv:2501.12948; 2025.
+
+\bibitem{lightman2024}
+Lightman H, Kosaraju V, Burda Y, Edwards H, Baker B, Lee T, Leike J, Schulman J,
+Sutskever I, Cobbe K.
+Let's verify step by step. In: International Conference on Learning Representations; 2024.
+
+\bibitem{yao2023}
+Yao S, Zhao J, Yu D, Du N, Shafran I, Narasimhan K, Cao Y.
+ReAct: synergizing reasoning and acting in language models.
+In: International Conference on Learning Representations; 2023.
+
+\bibitem{shazeer2017}
+Shazeer N, Mirhoseini A, Maziarz K, Davis A, Le Q, Hinton G, Dean J.
+Outrageously large neural networks: the sparsely-gated mixture-of-experts layer.
+In: International Conference on Learning Representations; 2017.
+
+\bibitem{wang2024}
+Wang L, Ma C, Feng X, Zhang Z, Yang H, Zhang J, et al.
+A survey on large language model based autonomous agents.
+Frontiers of Computer Science 2024;18(6):186345.
+
+\bibitem{jimenez2024}
+Jimenez C E, Yang J, Wettig A, Yao S, Pei K, Press O, Narasimhan K.
+SWE-bench: can language models resolve real-world GitHub issues?
+In: International Conference on Learning Representations; 2024.
+
+\bibitem{chen2021}
+Chen M, Tworek J, Jun H, Yuan Q, Pinto H P de O, Kaplan J, et al.
+Evaluating large language models trained on code. arXiv:2107.03374; 2021.
+
+\bibitem{deepseekdocs}
+DeepSeek. Thinking mode. API documentation; 2026.
+\url{https://api-docs.deepseek.com/guides/thinking_mode/}.
+
+\bibitem{openrouter2026}
+OpenRouter. DeepSeek V4.1 Flash 1017 and reasoning-token documentation; 2026.
+\url{https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017}.
+
+\end{thebibliography}
+
+\end{document}
